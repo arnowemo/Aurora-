@@ -23,12 +23,19 @@ jobs:
       - name: Download CC0 nature ambience
         run: |
           mkdir -p app/src/main/res/raw
-          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/forest.ogg -o app/src/main/res/raw/forest.ogg
-          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/rain.ogg -o app/src/main/res/raw/rain.ogg
-          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/wind.ogg -o app/src/main/res/raw/wind.ogg
-          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/ocean.ogg -o app/src/main/res/raw/ocean.ogg
-          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/river.ogg -o app/src/main/res/raw/river.ogg
-          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/night.ogg -o app/src/main/res/raw/night.ogg
+          curl --connect-timeout 15 --max-time 90 -fL --retry 2 https://spritepilot.com/free-assets/sound-effects/ambient/forest.ogg -o app/src/main/res/raw/forest.ogg
+          curl --connect-timeout 15 --max-time 90 -fL --retry 2 https://spritepilot.com/free-assets/sound-effects/ambient/rain.ogg -o app/src/main/res/raw/rain.ogg
+          curl --connect-timeout 15 --max-time 90 -fL --retry 2 https://spritepilot.com/free-assets/sound-effects/ambient/wind.ogg -o app/src/main/res/raw/wind.ogg
+          curl --connect-timeout 15 --max-time 90 -fL --retry 2 https://spritepilot.com/free-assets/sound-effects/ambient/ocean.ogg -o app/src/main/res/raw/ocean.ogg
+          curl --connect-timeout 15 --max-time 90 -fL --retry 2 https://spritepilot.com/free-assets/sound-effects/ambient/river.ogg -o app/src/main/res/raw/river.ogg
+          curl --connect-timeout 15 --max-time 90 -fL --retry 2 https://spritepilot.com/free-assets/sound-effects/ambient/night.ogg -o app/src/main/res/raw/night.ogg
+      - name: Verify ambience files
+        run: |
+          set -e
+          for sound in forest rain wind ocean river night; do
+            test -s "app/src/main/res/raw/$sound.ogg"
+            file "app/src/main/res/raw/$sound.ogg"
+          done
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
