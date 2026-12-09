@@ -19,9 +19,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 NotificationChannel(CHANNEL_ID, "Réveil AURORA", NotificationManager.IMPORTANCE_HIGH)
             )
         }
-        val openApp = Intent(context, MainActivity::class.java)
+        val wakeIntent = Intent(context, WakeActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
         val pending = PendingIntent.getActivity(
-            context, 4108, openApp,
+            context, 4108, wakeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -32,6 +34,8 @@ class AlarmReceiver : BroadcastReceiver() {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(pending)
+            .setFullScreenIntent(pending, true)
+            .setOngoing(true)
             .build()
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
