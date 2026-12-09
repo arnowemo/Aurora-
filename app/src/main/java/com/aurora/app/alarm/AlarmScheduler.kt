@@ -50,7 +50,7 @@ class AlarmScheduler(private val context: Context) {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
                 false
             } else {
-                manager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAtMillis, pending), pending)
+                manager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAtMillis, showPendingIntent()), pending)
                 true
             }
         } catch (_: SecurityException) {
@@ -65,6 +65,11 @@ class AlarmScheduler(private val context: Context) {
         manager.cancel(snoozePendingIntent())
     }
 
+    private fun showPendingIntent(): PendingIntent = PendingIntent.getActivity(
+        context, SHOW_REQUEST_CODE, Intent(context, com.aurora.app.MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
     private fun alarmPendingIntent(): PendingIntent = PendingIntent.getBroadcast(
         context, REQUEST_CODE, Intent(context, AlarmReceiver::class.java),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -77,6 +82,7 @@ class AlarmScheduler(private val context: Context) {
 
     companion object {
         private const val REQUEST_CODE = 4107
+        private const val SHOW_REQUEST_CODE = 4105
         private const val SNOOZE_REQUEST_CODE = 4110
     }
 }
