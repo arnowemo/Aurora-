@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.aurora.app.alarm.AlarmScheduler
 import com.aurora.app.alarm.AlarmStore
+import com.aurora.app.alarm.AlarmPlaybackService
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -185,6 +186,8 @@ private fun AuroraApp() {
                         store.alarmSoundUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it)) }
                     }
                     ringtonePicker.launch(pickIntent)
+                }, {
+                    AlarmPlaybackService.test(context)
                 })
             }
         }
@@ -318,7 +321,7 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
 }
 
 @Composable
-private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDuration: Int, maxVolume: Float, repeatDaysMask: Int, onDurationChange: (Int) -> Unit, onVolumeChange: (Float) -> Unit, onDaysChange: (Int) -> Unit, onExactAlarmSettings: () -> Unit, onChooseAlarmSound: () -> Unit) {
+private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDuration: Int, maxVolume: Float, repeatDaysMask: Int, onDurationChange: (Int) -> Unit, onVolumeChange: (Float) -> Unit, onDaysChange: (Int) -> Unit, onExactAlarmSettings: () -> Unit, onChooseAlarmSound: () -> Unit, onTestAlarm: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("AURORA", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 3.sp)
         Text("Préférences", fontSize = 27.sp, fontWeight = FontWeight.Light)
@@ -350,6 +353,9 @@ private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDura
         Text("Le son et la luminosité augmentent progressivement pendant cette durée.", color = Color(0xFF929EAA), fontSize = 12.sp)
         OutlinedButton(onClick = onChooseAlarmSound, modifier = Modifier.fillMaxWidth()) {
             Text("Choisir le son du réveil")
+        }
+        OutlinedButton(onClick = onTestAlarm, modifier = Modifier.fillMaxWidth()) {
+            Text("Tester le réveil (15 secondes)")
         }
         SettingLine("Sonnerie", "Son système ou son personnalisé")
         SettingLine("Éclairage connecté", "DuoCo Strip · configuration matérielle requise")
