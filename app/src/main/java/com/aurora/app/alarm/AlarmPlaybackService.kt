@@ -66,14 +66,21 @@ class AlarmPlaybackService : Service() {
             stopAlarm()
             return START_NOT_STICKY
         }
+        val testMode = intent?.action == ACTION_TEST
         startForeground(NOTIFICATION_ID, buildNotification())
         if (player == null) {
             requestAudioFocus()
             startAlarmSound()
             startVibration()
         }
-        return START_STICKY
+        if (testMode) {
+            handler.removeCallbacks(testStop)
+            handler.postDelayed(testStop, 15_000L)
+        }
+        return START_NOT_STICKY
     }
+
+    private val testStop = Runnable { stopAlarm() }
 
     private fun requestAudioFocus() {
         val manager = audioManager ?: return
@@ -204,9 +211,16 @@ class AlarmPlaybackService : Service() {
         private const val NOTIFICATION_ID = 4106
         private const val ALARM_NOTIFICATION_ID = 4107
         const val ACTION_STOP = "com.aurora.app.alarm.STOP_PLAYBACK"
+        const val ACTION_TEST = "com.aurora.app.alarm.TEST_PLAYBACK"
 
         fun stop(context: Context) {
             context.startService(Intent(context, AlarmPlaybackService::class.java).setAction(ACTION_STOP))
+        }
+
+        fun test(context: Context) {
+            val intent = Intent(context, AlarmPlaybackService::class.java).setAction(ACTION_TEST)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+            else context.startService(intent)
         }
     }
 }
