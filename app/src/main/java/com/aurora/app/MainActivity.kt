@@ -88,6 +88,8 @@ private fun AuroraApp() {
     var alarmTime by remember { mutableStateOf(String.format(Locale.FRANCE, "%02d:%02d", store.hour, store.minute)) }
     var alarmEnabled by remember { mutableStateOf(store.enabled) }
     var brightness by remember { mutableFloatStateOf(store.brightness.coerceIn(0f, 1f)) }
+    var sunriseDuration by remember { mutableIntStateOf(store.sunriseDurationMinutes) }
+    var maxVolume by remember { mutableFloatStateOf(store.alarmMaxVolume) }
     var showAlarmDialog by remember { mutableStateOf(false) }
     var exactAlarmMessage by remember { mutableStateOf<String?>(null) }
 
@@ -154,7 +156,9 @@ private fun AuroraApp() {
                     brightness = it
                     store.brightness = it
                 }
-                else -> SettingsScreen(padding, exactAlarmMessage, {
+                else -> SettingsScreen(padding, exactAlarmMessage, sunriseDuration, maxVolume,
+                    { value -> sunriseDuration = value; store.sunriseDurationMinutes = value },
+                    { value -> maxVolume = value; store.alarmMaxVolume = value }, {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
                     }
@@ -290,19 +294,24 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
 }
 
 @Composable
-private fun SettingsScreen(padding: PaddingValues, message: String?, onExactAlarmSettings: () -> Unit) {
+private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDuration: Int, maxVolume: Float, onDurationChange: (Int) -> Unit, onVolumeChange: (Float) -> Unit, onExactAlarmSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("AURORA", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 3.sp)
         Text("Préférences", fontSize = 27.sp, fontWeight = FontWeight.Light)
-        SettingLine("Durée de l'aurore", "30 minutes")
-        SettingLine("Montée du volume", "Progressive")
-        SettingLine("Ambiance sonore", "Nature & atmosphères")
+        Text("Durée du lever de soleil · $sunriseDuration min", fontWeight = FontWeight.Medium)
+        Slider(value = sunriseDuration.toFloat(), onValueChange = { onDurationChange(it.toInt()) },
+            valueRange = 5f..60f, steps = 10,
+            colors = SliderDefaults.colors(thumbColor = Color(0xFFE9B887), activeTrackColor = Color(0xFFE9B887)))
+        Text("Volume maximal · \${(maxVolume * 100).toInt()} %", fontWeight = FontWeight.Medium)
+        Slider(value = maxVolume, onValueChange = onVolumeChange, valueRange = 0.1f..1f,
+            colors = SliderDefaults.colors(thumbColor = Color(0xFFE9B887), activeTrackColor = Color(0xFFE9B887)))
+        Text("Le son et la luminosité augmentent progressivement pendant cette durée.", color = Color(0xFF929EAA), fontSize = 12.sp)
         SettingLine("Éclairage connecté", "DuoCo Strip · configuration matérielle requise")
         OutlinedButton(onClick = onExactAlarmSettings, modifier = Modifier.fillMaxWidth()) {
             Text("Autoriser les alarmes précises")
         }
         if (message != null) Text(message, color = Color(0xFFE9B887), fontSize = 12.sp)
-        SettingLine("Version", "0.2.0 · Développement")
+        SettingLine("Version", "0.3.0 · Développement")
     }
 }
 
