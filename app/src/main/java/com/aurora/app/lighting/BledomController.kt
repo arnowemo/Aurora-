@@ -31,28 +31,76 @@ class BledomController(context: Context) {
     @SuppressLint("MissingPermission")
     fun scan(onFound: (List<BledomDevice>) -> Unit, onFinished: () -> Unit) {
         stopScan()
+        val bluetoothAdapter = adapter
+        if (bluetoothAdapter == null) {
+            main.post { onFinished() }
+            return
+        }
+        if (!bluetoothAdapter.isEnabled) {
+            main.post { onFinished() }
+            return
+        }
+        val bleScanner = bluetoothAdapter.bluetoothLeScanner
+        if (bleScanner == null) {
+            main.post { onFinished() }
+            return
+        }
+
         val found = linkedMapOf<String, BledomDevice>()
+        var finished = false
+        val finishScan = {
+            if (!finished) {
+                finished = true
+                scanCallback?.let { runCatching { bleScanner.stopScan(it) } }
+                scanCallback = null
+                onFinished()
+            }
+        }
+        fun consume(result: ScanResult) {
+            val device = result.device
+            val advertisedName = result.scanRecord?.deviceName
+            val deviceName = advertisedName ?: runCatching { device.name }.getOrNull()
+            val searchableName = deviceName.orEmpty()
+            // Some controllers advertise a short LED/RGB name rather than "BLEDOM".
+            val isLedController = searchableName.contains("BLEDOM", true) ||
+                searchableName.contains("ELK", true) ||
+                searchableName.contains("LED", true) ||
+                searchableName.contains("RGB", true)
+            if (isLedController) {
+                val displayName = deviceName?.takeIf { it.isNotBlank() } ?: "Contrôleur LED"
+                found[device.address] = BledomDevice(displayName, device.address, device)
+                main.post { onFound(found.values.toList()) }
+            }
+        }
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val device = result.device
-                val name = result.scanRecord?.deviceName ?: runCatching { device.name }.getOrNull()
-                if (name?.contains("BLEDOM", true) == true || name?.contains("ELK", true) == true) {
-                    found[device.address] = BledomDevice(name, device.address, device)
-                    main.post { onFound(found.values.toList()) }
-                }
+                consume(result)
             }
+
+            override fun onBatchScanResults(results: MutableList<ScanResult>) {
+                results.forEach(::consume)
+            }
+
             override fun onScanFailed(errorCode: Int) {
-                main.post { onFinished() }
+                main.post { finishScan() }
             }
         }
         scanCallback = callback
-        runCatching {
-            scanner?.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
-        }.onFailure { main.post { onFinished() } }
-        main.postDelayed({
-            stopScan()
-            onFinished()
-        }, 12_000L)
+        try {
+            bleScanner.startScan(
+                null,
+                ScanSettings.Builder()
+                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                    .setReportDelay(0L)
+                    .build(),
+                callback
+            )
+            main.postDelayed({ finishScan() }, 15_000L)
+        } catch (_: SecurityException) {
+            finishScan()
+        } catch (_: Exception) {
+            finishScan()
+        }
     }
 
     @SuppressLint("MissingPermission")
