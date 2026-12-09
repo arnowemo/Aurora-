@@ -23,8 +23,10 @@ class AlarmPlaybackService : Service() {
     private val volumeRamp = object : Runnable {
         override fun run() {
             val elapsed = System.currentTimeMillis() - rampStartedAt
-            val progress = (elapsed.toFloat() / RAMP_DURATION_MS).coerceIn(0f, 1f)
-            val volume = min(0.85f, 0.025f + progress * 0.825f)
+            val duration = AlarmStore(this@AlarmPlaybackService).sunriseDurationMinutes * 60 * 1000L
+            val progress = (elapsed.toFloat() / duration.coerceAtLeast(1L)).coerceIn(0f, 1f)
+            val maximum = AlarmStore(this@AlarmPlaybackService).alarmMaxVolume
+            val volume = min(maximum, 0.025f + progress * (maximum - 0.025f))
             player?.setVolume(volume, volume)
             if (progress < 1f && player?.isPlaying == true) handler.postDelayed(this, 1_000L)
         }
@@ -109,7 +111,7 @@ class AlarmPlaybackService : Service() {
         private const val CHANNEL_ID = "aurora_alarm_playback"
         private const val NOTIFICATION_ID = 4106
         private const val ALARM_NOTIFICATION_ID = 4107
-        private const val RAMP_DURATION_MS = 30 * 60 * 1000L
+        private const val RAMP_DURATION_MS_FALLBACK = 30 * 60 * 1000L
         const val ACTION_STOP = "com.aurora.app.alarm.STOP_PLAYBACK"
 
         fun stop(context: Context) {
