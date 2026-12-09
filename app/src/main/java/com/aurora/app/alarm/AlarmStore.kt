@@ -22,6 +22,9 @@ class AlarmStore(context: Context) {
     var sunriseDurationMinutes: Int
         get() = prefs.getInt("sunrise_duration_minutes", 30).coerceIn(5, 60)
         set(value) { prefs.edit().putInt("sunrise_duration_minutes", value.coerceIn(5, 60)).apply() }
+    var alarmSoundUri: String?
+        get() = prefs.getString("alarm_sound_uri", null)
+        set(value) { prefs.edit().putString("alarm_sound_uri", value).apply() }
     var alarmMaxVolume: Float
         get() = prefs.getFloat("alarm_max_volume", 0.85f).coerceIn(0.1f, 1f)
         set(value) { prefs.edit().putFloat("alarm_max_volume", value.coerceIn(0.1f, 1f)).apply() }
