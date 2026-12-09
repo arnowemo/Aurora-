@@ -199,6 +199,7 @@ private fun HomeScreen(
                     Text("VOTRE PROCHAIN MATIN", color = Color.White.copy(alpha = .72f), fontSize = 10.sp, letterSpacing = 2.sp)
                     Text(if (alarmEnabled) alarmTime else "07:00", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
                     Text(scene.title, color = Color.White.copy(alpha = .86f), fontSize = 14.sp)
+                    if (alarmEnabled) Text("RÉPÉTITION QUOTIDIENNE", color = Color.White.copy(alpha = .62f), fontSize = 9.sp, letterSpacing = 1.4.sp)
                 }
                 Text("APERÇU", Modifier.align(Alignment.TopEnd).padding(18.dp).clip(CircleShape)
                     .background(Color.Black.copy(alpha = .18f)).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -311,7 +312,7 @@ private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDura
             Text("Autoriser les alarmes précises")
         }
         if (message != null) Text(message, color = Color(0xFFE9B887), fontSize = 12.sp)
-        SettingLine("Version", "0.4.0 · Développement")
+        SettingLine("Version", "0.4.0 · Réveil quotidien")
     }
 }
 
