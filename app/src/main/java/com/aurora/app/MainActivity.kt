@@ -333,7 +333,7 @@ private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDura
             Text("Autoriser les alarmes précises")
         }
         if (message != null) Text(message, color = Color(0xFFE9B887), fontSize = 12.sp)
-        SettingLine("Version", "0.5.0 · Réveil quotidien")
+        SettingLine("Version", "0.6.0 · Réveil quotidien")
     }
 }
 
