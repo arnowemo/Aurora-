@@ -45,6 +45,8 @@ import androidx.core.content.ContextCompat
 import com.aurora.app.alarm.AlarmScheduler
 import com.aurora.app.alarm.AlarmStore
 import com.aurora.app.alarm.AlarmPlaybackService
+import com.aurora.app.lighting.BledomController
+import com.aurora.app.lighting.BledomDevice
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -164,10 +166,10 @@ private fun AuroraApp() {
                     selectedScene = it
                     store.sceneIndex = it
                 }
-                2 -> LightingScreen(padding, brightness) {
+                2 -> LightingScreen(padding, brightness, onBrightness = {
                     brightness = it
                     store.brightness = it
-                }
+                })
                 else -> SettingsScreen(padding, exactAlarmMessage, sunriseDuration, maxVolume, repeatDaysMask,
                     { value -> sunriseDuration = value; store.sunriseDurationMinutes = value },
                     { value -> maxVolume = value; store.alarmMaxVolume = value },
@@ -297,28 +299,113 @@ private fun ScenesScreen(padding: PaddingValues, selected: Int, onSelect: (Int) 
 
 @Composable
 private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightness: (Float) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    val context = LocalContext.current
+    val controller = remember { BledomController(context) }
+    var devices by remember { mutableStateOf<List<BledomDevice>>(emptyList()) }
+    var scanning by remember { mutableStateOf(false) }
+    var connected by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Aucun ruban connecté.") }
+    var selectedAddress by remember { mutableStateOf<String?>(null) }
+    var stripOn by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val allowed = if (Build.VERSION.SDK_INT >= 31) {
+            grants[Manifest.permission.BLUETOOTH_SCAN] == true && grants[Manifest.permission.BLUETOOTH_CONNECT] == true
+        } else grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        if (allowed) {
+            scanning = true
+            controller.scan({ devices = it }, { scanning = false })
+        } else status = "Autorise le Bluetooth à proximité pour rechercher ton ruban."
+    }
+    DisposableEffect(controller) { onDispose { controller.disconnect() } }
+
+    fun startScan() {
+        val permissions = if (Build.VERSION.SDK_INT >= 31) {
+            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        } else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        val missing = permissions.filter {
+            ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            devices = emptyList()
+            scanning = true
+            status = "Recherche des contrôleurs BLEDOM…"
+            controller.scan({ devices = it }, { scanning = false })
+        } else permissionLauncher.launch(missing.toTypedArray())
+    }
+
+    Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("LUMIÈRE", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 3.sp)
         Text("Réveillez la pièce.", fontSize = 27.sp, fontWeight = FontWeight.Light)
-        Text("AURORA préparera une transition progressive de la pénombre vers une lumière chaude.", color = Color(0xFF929EAA), fontSize = 14.sp)
-        Box(Modifier.fillMaxWidth().height(175.dp).clip(RoundedCornerShape(26.dp))
+        Text("AURORA peut maintenant rechercher les contrôleurs BLEDOM compatibles avec DuoCo Strip.", color = Color(0xFF929EAA), fontSize = 14.sp)
+        Box(Modifier.fillMaxWidth().height(145.dp).clip(RoundedCornerShape(26.dp))
             .background(Brush.verticalGradient(listOf(Color(0xFF332B43), Color(0xFFB77D63), Color(0xFFFFD9A3))),
                 ), contentAlignment = Alignment.Center) {
             Text("☀", fontSize = 64.sp, color = Color(0xFFFFE6B8))
         }
         Text("Intensité maximale · " + (brightness * 100).toInt() + " %", fontWeight = FontWeight.Medium)
-        Slider(value = brightness, onValueChange = onBrightness,
-            colors = SliderDefaults.colors(thumbColor = Color(0xFFE9B887), activeTrackColor = Color(0xFFE9B887)))
+        Slider(value = brightness, onValueChange = {
+            onBrightness(it)
+            if (connected) controller.setBrightness((it * 100).toInt())
+        }, colors = SliderDefaults.colors(thumbColor = Color(0xFFE9B887), activeTrackColor = Color(0xFFE9B887)))
         HorizontalDivider(color = Color(0xFF293342))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Bluetooth, null, tint = Color(0xFFE9B887)); Spacer(Modifier.width(12.dp))
-            Column {
+            Icon(Icons.Rounded.Bluetooth, null, tint = Color(0xFFE9B887))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Text("Ruban LED Bluetooth", fontWeight = FontWeight.SemiBold)
-                Text("DuoCo Strip · connexion à configurer sur le matériel", color = Color(0xFF929EAA), fontSize = 11.sp)
+                Text(if (connected) "BLEDOM · connecté" else "DuoCo Strip · BLEDOM détectable", color = Color(0xFF929EAA), fontSize = 11.sp)
+            }
+            if (connected) {
+                Switch(checked = stripOn, onCheckedChange = {
+                    stripOn = it
+                    controller.setPower(it)
+                    if (it) {
+                        controller.setColor(255, 170, 105)
+                        controller.setBrightness((brightness * 100).toInt())
+                    }
+                })
             }
         }
-        Text("Le contrôle BLE sera activé après identification du contrôleur DuoCo Strip. Cette version ne pilote pas encore le ruban.",
-            color = Color(0xFF929EAA), fontSize = 12.sp)
+        Button(onClick = { startScan() }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Bluetooth, null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (scanning) "Recherche en cours…" else "Rechercher mon ruban")
+        }
+        Text(status, color = Color(0xFFE9B887), fontSize = 12.sp)
+        if (devices.isNotEmpty()) {
+            Text("CONTRÔLEURS DÉTECTÉS", color = Color(0xFF929EAA), fontSize = 10.sp, letterSpacing = 2.sp)
+            devices.forEach { device ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF151C27))
+                        .clickable {
+                            selectedAddress = device.address
+                            status = "Connexion à ${device.name}…"
+                            controller.connect(device.device) { success, message ->
+                                connected = success
+                                status = message
+                                if (success) {
+                                    stripOn = true
+                                    controller.setPower(true)
+                                    controller.setColor(255, 170, 105)
+                                    controller.setBrightness((brightness * 100).toInt())
+                                }
+                            }
+                        }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(device.name, fontWeight = FontWeight.SemiBold)
+                        Text(device.address, color = Color(0xFF929EAA), fontSize = 11.sp)
+                    }
+                    Text(if (selectedAddress == device.address && connected) "Connecté" else "Connecter",
+                        color = Color(0xFFE9B887), fontSize = 12.sp)
+                }
+            }
+        } else if (!scanning) {
+            Text("Deux appareils BLEDOM apparaissaient sur ta capture. Lance une recherche et sélectionne celui qui pilote ton ruban.", color = Color(0xFF929EAA), fontSize = 12.sp)
+        }
     }
 }
 
