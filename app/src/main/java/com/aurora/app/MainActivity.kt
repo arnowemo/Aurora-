@@ -1,9 +1,16 @@
 package com.aurora.app
 
+import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +38,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.aurora.app.alarm.AlarmScheduler
+import com.aurora.app.alarm.AlarmStore
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -61,12 +70,46 @@ private val scenes = listOf(
 private fun AuroraApp() {
     val context = LocalContext.current
     val scheduler = remember { AlarmScheduler(context) }
+    val store = remember { AlarmStore(context) }
     var tab by remember { mutableIntStateOf(0) }
-    var selectedScene by remember { mutableIntStateOf(0) }
-    var alarmTime by remember { mutableStateOf("07:00") }
-    var alarmEnabled by remember { mutableStateOf(false) }
-    var brightness by remember { mutableFloatStateOf(0.65f) }
+    var selectedScene by remember { mutableIntStateOf(store.sceneIndex.coerceIn(scenes.indices)) }
+    var alarmTime by remember { mutableStateOf(String.format(Locale.FRANCE, "%02d:%02d", store.hour, store.minute)) }
+    var alarmEnabled by remember { mutableStateOf(store.enabled) }
+    var brightness by remember { mutableFloatStateOf(store.brightness.coerceIn(0f, 1f)) }
     var showAlarmDialog by remember { mutableStateOf(false) }
+    var exactAlarmMessage by remember { mutableStateOf<String?>(null) }
+
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(showAlarmDialog) {
+        if (showAlarmDialog) {
+            val parts = alarmTime.split(":")
+            TimePickerDialog(
+                context,
+                { _, h, m ->
+                    alarmTime = String.format(Locale.FRANCE, "%02d:%02d", h, m)
+                    store.hour = h
+                    store.minute = m
+                    store.enabled = true
+                    alarmEnabled = true
+                    val exact = scheduler.schedule(h, m)
+                    exactAlarmMessage = if (exact) null else "L'alarme est programmée, mais Android peut la déclencher avec un léger retard. Autorisez les alarmes exactes dans les réglages pour une précision maximale."
+                    showAlarmDialog = false
+                },
+                parts.getOrNull(0)?.toIntOrNull() ?: 7,
+                parts.getOrNull(1)?.toIntOrNull() ?: 0,
+                true
+            ).apply { setOnDismissListener { showAlarmDialog = false } }.show()
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFFE9B887), secondary = Color(0xFFB9C9C4),
@@ -85,27 +128,26 @@ private fun AuroraApp() {
             }
         ) { padding ->
             when (tab) {
-                0 -> HomeScreen(padding, alarmTime, alarmEnabled, scenes[selectedScene], { showAlarmDialog = true }, { tab = 1 })
-                1 -> ScenesScreen(padding, selectedScene) { selectedScene = it }
-                2 -> LightingScreen(padding, brightness) { brightness = it }
-                else -> SettingsScreen(padding)
+                0 -> HomeScreen(padding, alarmTime, alarmEnabled, scenes[selectedScene], { showAlarmDialog = true }, { tab = 1 }, {
+                    scheduler.cancel()
+                    store.enabled = false
+                    alarmEnabled = false
+                    exactAlarmMessage = "Réveil désactivé."
+                })
+                1 -> ScenesScreen(padding, selectedScene) {
+                    selectedScene = it
+                    store.sceneIndex = it
+                }
+                2 -> LightingScreen(padding, brightness) {
+                    brightness = it
+                    store.brightness = it
+                }
+                else -> SettingsScreen(padding, exactAlarmMessage, {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                    }
+                })
             }
-        }
-        if (showAlarmDialog) {
-            val parts = alarmTime.split(":")
-            TimePickerDialog(
-                context,
-                { _, h, m ->
-                    alarmTime = String.format(Locale.FRANCE, "%02d:%02d", h, m)
-                    alarmEnabled = true
-                    scheduler.schedule(h, m)
-                    showAlarmDialog = false
-                },
-                parts.getOrNull(0)?.toIntOrNull() ?: 7,
-                parts.getOrNull(1)?.toIntOrNull() ?: 0,
-                true
-            ).show()
-            LaunchedEffect(Unit) { showAlarmDialog = false }
         }
     }
 }
@@ -113,7 +155,7 @@ private fun AuroraApp() {
 @Composable
 private fun HomeScreen(
     padding: PaddingValues, alarmTime: String, alarmEnabled: Boolean, scene: AuroraScene,
-    onSetAlarm: () -> Unit, onOpenScenes: () -> Unit
+    onSetAlarm: () -> Unit, onOpenScenes: () -> Unit, onDisableAlarm: () -> Unit
 ) {
     val today = remember { SimpleDateFormat("EEEE d MMMM", Locale.FRANCE).format(Calendar.getInstance().time) }
     LazyColumn(
@@ -157,6 +199,9 @@ private fun HomeScreen(
                 }
                 OutlinedButton(onClick = onOpenScenes, Modifier.height(54.dp), shape = RoundedCornerShape(17.dp),
                     border = BorderStroke(1.dp, Color(0xFF3B4654))) { Text("Explorer") }
+            }
+            if (alarmEnabled) {
+                TextButton(onClick = onDisableAlarm) { Text("Désactiver le réveil", color = Color(0xFFE9B887)) }
             }
         }
         item {
@@ -233,15 +278,19 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
 }
 
 @Composable
-private fun SettingsScreen(padding: PaddingValues) {
+private fun SettingsScreen(padding: PaddingValues, message: String?, onExactAlarmSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("AURORA", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 3.sp)
         Text("Préférences", fontSize = 27.sp, fontWeight = FontWeight.Light)
         SettingLine("Durée de l'aurore", "30 minutes")
         SettingLine("Montée du volume", "Progressive")
         SettingLine("Ambiance sonore", "Nature & atmosphères")
-        SettingLine("Éclairage connecté", "DuoCo Strip · bientôt")
-        SettingLine("Version", "0.1.0 · Fondation")
+        SettingLine("Éclairage connecté", "DuoCo Strip · configuration matérielle requise")
+        OutlinedButton(onClick = onExactAlarmSettings, modifier = Modifier.fillMaxWidth()) {
+            Text("Autoriser les alarmes précises")
+        }
+        if (message != null) Text(message, color = Color(0xFFE9B887), fontSize = 12.sp)
+        SettingLine("Version", "0.2.0 · Développement")
     }
 }
 
