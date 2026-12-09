@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Bluetooth
@@ -322,7 +324,7 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
 
 @Composable
 private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDuration: Int, maxVolume: Float, repeatDaysMask: Int, onDurationChange: (Int) -> Unit, onVolumeChange: (Float) -> Unit, onDaysChange: (Int) -> Unit, onExactAlarmSettings: () -> Unit, onChooseAlarmSound: () -> Unit, onTestAlarm: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("AURORA", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 3.sp)
         Text("Préférences", fontSize = 27.sp, fontWeight = FontWeight.Light)
         Text("Jours de réveil", fontWeight = FontWeight.Medium)
