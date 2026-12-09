@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
             val scheduler = AlarmScheduler(this)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                 (getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true)) {
-                scheduler.schedule(store.hour, store.minute)
+                scheduler.schedule(store.hour, store.minute, store.repeatDaysMask)
             }
         }
     }
@@ -91,6 +91,7 @@ private fun AuroraApp() {
     var brightness by remember { mutableFloatStateOf(store.brightness.coerceIn(0f, 1f)) }
     var sunriseDuration by remember { mutableIntStateOf(store.sunriseDurationMinutes) }
     var maxVolume by remember { mutableFloatStateOf(store.alarmMaxVolume) }
+    var repeatDaysMask by remember { mutableIntStateOf(store.repeatDaysMask) }
     var showAlarmDialog by remember { mutableStateOf(false) }
     var exactAlarmMessage by remember { mutableStateOf<String?>(null) }
 
@@ -122,7 +123,7 @@ private fun AuroraApp() {
                     store.minute = m
                     store.enabled = true
                     alarmEnabled = true
-                    val exact = scheduler.schedule(h, m)
+                    val exact = scheduler.schedule(h, m, repeatDaysMask)
                     exactAlarmMessage = if (exact) null else "L'alarme est programmée, mais Android peut la déclencher avec un léger retard. Autorisez les alarmes exactes dans les réglages pour une précision maximale."
                     showAlarmDialog = false
                 },
@@ -164,9 +165,14 @@ private fun AuroraApp() {
                     brightness = it
                     store.brightness = it
                 }
-                else -> SettingsScreen(padding, exactAlarmMessage, sunriseDuration, maxVolume,
+                else -> SettingsScreen(padding, exactAlarmMessage, sunriseDuration, maxVolume, repeatDaysMask,
                     { value -> sunriseDuration = value; store.sunriseDurationMinutes = value },
-                    { value -> maxVolume = value; store.alarmMaxVolume = value }, {
+                    { value -> maxVolume = value; store.alarmMaxVolume = value },
+                    { value ->
+                        repeatDaysMask = value
+                        store.repeatDaysMask = value
+                        if (alarmEnabled) scheduler.schedule(store.hour, store.minute, value)
+                    }, {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
                     }
@@ -216,7 +222,7 @@ private fun HomeScreen(
                     Text("VOTRE PROCHAIN MATIN", color = Color.White.copy(alpha = .72f), fontSize = 10.sp, letterSpacing = 2.sp)
                     Text(if (alarmEnabled) alarmTime else "07:00", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
                     Text(scene.title, color = Color.White.copy(alpha = .86f), fontSize = 14.sp)
-                    if (alarmEnabled) Text("RÉPÉTITION QUOTIDIENNE", color = Color.White.copy(alpha = .62f), fontSize = 9.sp, letterSpacing = 1.4.sp)
+                    if (alarmEnabled) Text("RÉPÉTITION PROGRAMMÉE", color = Color.White.copy(alpha = .62f), fontSize = 9.sp, letterSpacing = 1.4.sp)
                 }
                 Text("APERÇU", Modifier.align(Alignment.TopEnd).padding(18.dp).clip(CircleShape)
                     .background(Color.Black.copy(alpha = .18f)).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -312,10 +318,28 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
 }
 
 @Composable
-private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDuration: Int, maxVolume: Float, onDurationChange: (Int) -> Unit, onVolumeChange: (Float) -> Unit, onExactAlarmSettings: () -> Unit, onChooseAlarmSound: () -> Unit) {
+private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDuration: Int, maxVolume: Float, repeatDaysMask: Int, onDurationChange: (Int) -> Unit, onVolumeChange: (Float) -> Unit, onDaysChange: (Int) -> Unit, onExactAlarmSettings: () -> Unit, onChooseAlarmSound: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("AURORA", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 3.sp)
         Text("Préférences", fontSize = 27.sp, fontWeight = FontWeight.Light)
+        Text("Jours de réveil", fontWeight = FontWeight.Medium)
+        val dayLabels = listOf("L", "M", "M", "J", "V", "S", "D")
+        val calendarDays = listOf(2, 3, 4, 5, 6, 7, 1)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            dayLabels.forEachIndexed { index, label ->
+                val bit = 1 shl (calendarDays[index] - 1)
+                FilterChip(
+                    selected = (repeatDaysMask and bit) != 0,
+                    onClick = {
+                        val updated = repeatDaysMask xor bit
+                        if (updated != 0) onDaysChange(updated)
+                    },
+                    label = { Text(label) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        Text("Choisissez au moins un jour. La sélection est conservée après redémarrage.", color = Color(0xFF929EAA), fontSize = 11.sp)
         Text("Durée du lever de soleil · $sunriseDuration min", fontWeight = FontWeight.Medium)
         Slider(value = sunriseDuration.toFloat(), onValueChange = { onDurationChange(it.toInt()) },
             valueRange = 5f..60f, steps = 10,
