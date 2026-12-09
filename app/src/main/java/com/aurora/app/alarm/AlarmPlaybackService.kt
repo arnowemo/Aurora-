@@ -55,6 +55,7 @@ class AlarmPlaybackService : Service() {
         ringtone?.stop()
         ringtone = null
         stopForeground(STOP_FOREGROUND_REMOVE)
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ALARM_NOTIFICATION_ID)
         stopSelf()
     }
 
@@ -69,6 +70,7 @@ class AlarmPlaybackService : Service() {
     companion object {
         private const val CHANNEL_ID = "aurora_alarm_playback"
         private const val NOTIFICATION_ID = 4106
+        private const val ALARM_NOTIFICATION_ID = 4107
         const val ACTION_STOP = "com.aurora.app.alarm.STOP_PLAYBACK"
 
         fun stop(context: Context) {
