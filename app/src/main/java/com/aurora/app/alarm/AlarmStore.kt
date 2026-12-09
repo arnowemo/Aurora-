@@ -18,5 +18,11 @@ class AlarmStore(context: Context) {
         set(value) { prefs.edit().putInt("scene_index", value).apply() }
     var brightness: Float
         get() = prefs.getFloat("brightness", 0.65f)
-        set(value) { prefs.edit().putFloat("brightness", value).apply() }
+        set(value) { prefs.edit().putFloat("brightness", value.coerceIn(0.05f, 1f)).apply() }
+    var sunriseDurationMinutes: Int
+        get() = prefs.getInt("sunrise_duration_minutes", 30).coerceIn(5, 60)
+        set(value) { prefs.edit().putInt("sunrise_duration_minutes", value.coerceIn(5, 60)).apply() }
+    var alarmMaxVolume: Float
+        get() = prefs.getFloat("alarm_max_volume", 0.85f).coerceIn(0.1f, 1f)
+        set(value) { prefs.edit().putFloat("alarm_max_volume", value.coerceIn(0.1f, 1f)).apply() }
 }
