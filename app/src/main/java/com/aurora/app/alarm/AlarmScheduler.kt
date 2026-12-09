@@ -10,11 +10,7 @@ import java.util.Calendar
 class AlarmScheduler(private val context: Context) {
     fun schedule(hour: Int, minute: Int): Boolean {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AlarmReceiver::class.java)
-        val pending = PendingIntent.getBroadcast(
-            context, REQUEST_CODE, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val pending = alarmPendingIntent()
         val target = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
@@ -35,5 +31,16 @@ class AlarmScheduler(private val context: Context) {
             false
         }
     }
+
+    fun cancel() {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        manager.cancel(alarmPendingIntent())
+    }
+
+    private fun alarmPendingIntent(): PendingIntent = PendingIntent.getBroadcast(
+        context, REQUEST_CODE, Intent(context, AlarmReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
     companion object { private const val REQUEST_CODE = 4107 }
 }
