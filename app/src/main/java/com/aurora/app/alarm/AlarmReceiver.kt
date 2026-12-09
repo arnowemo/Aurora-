@@ -12,6 +12,8 @@ import androidx.core.app.NotificationManagerCompat
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        val store = AlarmStore(context)
+        if (store.enabled) AlarmScheduler(context).schedule(store.hour, store.minute)
         val playback = Intent(context, AlarmPlaybackService::class.java)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(playback)
