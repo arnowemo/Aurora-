@@ -3,6 +3,7 @@ package com.aurora.app
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -96,6 +97,13 @@ private fun AuroraApp() {
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
+
+    val ringtonePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val picked = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        store.alarmSoundUri = picked?.toString()
+    }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -162,6 +170,15 @@ private fun AuroraApp() {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
                     }
+                }, {
+                    val pickIntent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choisir le son du réveil")
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        store.alarmSoundUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it)) }
+                    }
+                    ringtonePicker.launch(pickIntent)
                 })
             }
         }
@@ -295,7 +312,7 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
 }
 
 @Composable
-private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDuration: Int, maxVolume: Float, onDurationChange: (Int) -> Unit, onVolumeChange: (Float) -> Unit, onExactAlarmSettings: () -> Unit) {
+private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDuration: Int, maxVolume: Float, onDurationChange: (Int) -> Unit, onVolumeChange: (Float) -> Unit, onExactAlarmSettings: () -> Unit, onChooseAlarmSound: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("AURORA", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 3.sp)
         Text("Préférences", fontSize = 27.sp, fontWeight = FontWeight.Light)
@@ -307,6 +324,10 @@ private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDura
         Slider(value = maxVolume, onValueChange = onVolumeChange, valueRange = 0.1f..1f,
             colors = SliderDefaults.colors(thumbColor = Color(0xFFE9B887), activeTrackColor = Color(0xFFE9B887)))
         Text("Le son et la luminosité augmentent progressivement pendant cette durée.", color = Color(0xFF929EAA), fontSize = 12.sp)
+        OutlinedButton(onClick = onChooseAlarmSound, modifier = Modifier.fillMaxWidth()) {
+            Text("Choisir le son du réveil")
+        }
+        SettingLine("Sonnerie", "Son système ou son personnalisé")
         SettingLine("Éclairage connecté", "DuoCo Strip · configuration matérielle requise")
         OutlinedButton(onClick = onExactAlarmSettings, modifier = Modifier.fillMaxWidth()) {
             Text("Autoriser les alarmes précises")
