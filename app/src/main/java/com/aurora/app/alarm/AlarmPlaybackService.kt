@@ -85,7 +85,12 @@ class AlarmPlaybackService : Service() {
                 .setAudioAttributes(attributes)
                 .setWillPauseWhenDucked(false)
                 .setOnAudioFocusChangeListener { change ->
-                    if (change == AudioManager.AUDIOFOCUS_LOSS) runCatching { player?.pause() }
+                    when (change) {
+                        AudioManager.AUDIOFOCUS_GAIN -> runCatching { if (player?.isPlaying == false) player?.start() }
+                        AudioManager.AUDIOFOCUS_LOSS,
+                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> runCatching { player?.pause() }
+                    }
                 }
                 .build()
             focusRequest = request
