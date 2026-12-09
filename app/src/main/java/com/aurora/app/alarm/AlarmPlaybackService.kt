@@ -178,6 +178,7 @@ class AlarmPlaybackService : Service() {
 
     private fun stopAlarm() {
         handler.removeCallbacks(volumeRamp)
+        handler.removeCallbacks(testStop)
         runCatching { player?.stop() }
         runCatching { player?.release() }
         player = null
@@ -197,6 +198,7 @@ class AlarmPlaybackService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(volumeRamp)
+        handler.removeCallbacks(testStop)
         runCatching { player?.stop() }
         runCatching { player?.release() }
         player = null
