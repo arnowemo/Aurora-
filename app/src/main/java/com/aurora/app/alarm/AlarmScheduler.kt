@@ -8,16 +8,29 @@ import android.os.Build
 import java.util.Calendar
 
 class AlarmScheduler(private val context: Context) {
-    fun schedule(hour: Int, minute: Int): Boolean {
+    fun schedule(hour: Int, minute: Int, repeatDaysMask: Int = 127): Boolean {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val pending = alarmPendingIntent()
-        val target = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        val now = System.currentTimeMillis()
+        val allowedDays = repeatDaysMask.coerceIn(1, 127)
+        val target = Calendar.getInstance()
+        var found = false
+        for (offset in 0..7) {
+            val candidate = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, offset)
+                set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+                set(Calendar.MINUTE, minute.coerceIn(0, 59))
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val dayBit = 1 shl (candidate.get(Calendar.DAY_OF_WEEK) - 1)
+            if ((allowedDays and dayBit) != 0 && candidate.timeInMillis > now) {
+                target.timeInMillis = candidate.timeInMillis
+                found = true
+                break
+            }
         }
+        if (!found) return false
         return scheduleAt(manager, target.timeInMillis, pending)
     }
 
