@@ -13,6 +13,9 @@ class AlarmStore(context: Context) {
     var enabled: Boolean
         get() = prefs.getBoolean("alarm_enabled", false)
         set(value) { prefs.edit().putBoolean("alarm_enabled", value).apply() }
+    var repeatDaysMask: Int
+        get() = prefs.getInt("repeat_days_mask", 127).coerceIn(1, 127)
+        set(value) { prefs.edit().putInt("repeat_days_mask", value.coerceIn(1, 127)).apply() }
     var sceneIndex: Int
         get() = prefs.getInt("scene_index", 0)
         set(value) { prefs.edit().putInt("scene_index", value).apply() }
