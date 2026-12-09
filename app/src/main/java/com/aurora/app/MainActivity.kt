@@ -142,7 +142,7 @@ private fun AuroraApp() {
             }
         ) { padding ->
             when (tab) {
-                0 -> HomeScreen(padding, alarmTime, alarmEnabled, scenes[selectedScene], { showAlarmDialog = true }, { tab = 1 }, {
+                0 -> HomeScreen(padding, alarmTime, alarmEnabled, scenes[selectedScene], sunriseDuration, { showAlarmDialog = true }, { tab = 1 }, {
                     scheduler.cancel()
                     store.enabled = false
                     alarmEnabled = false
@@ -170,7 +170,7 @@ private fun AuroraApp() {
 
 @Composable
 private fun HomeScreen(
-    padding: PaddingValues, alarmTime: String, alarmEnabled: Boolean, scene: AuroraScene,
+    padding: PaddingValues, alarmTime: String, alarmEnabled: Boolean, scene: AuroraScene, sunriseDuration: Int,
     onSetAlarm: () -> Unit, onOpenScenes: () -> Unit, onDisableAlarm: () -> Unit
 ) {
     val today = remember { SimpleDateFormat("EEEE d MMMM", Locale.FRANCE).format(Calendar.getInstance().time) }
@@ -224,9 +224,9 @@ private fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Votre rituel", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Une montée en douceur sur 30 minutes", color = Color(0xFF929EAA), fontSize = 12.sp)
+                    Text("Une montée en douceur sur $sunriseDuration minutes", color = Color(0xFF929EAA), fontSize = 12.sp)
                 }
-                Text("30 MIN", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 1.sp)
+                Text("$sunriseDuration MIN", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 1.sp)
             }
         }
         item {
@@ -302,7 +302,7 @@ private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDura
         Slider(value = sunriseDuration.toFloat(), onValueChange = { onDurationChange(it.toInt()) },
             valueRange = 5f..60f, steps = 10,
             colors = SliderDefaults.colors(thumbColor = Color(0xFFE9B887), activeTrackColor = Color(0xFFE9B887)))
-        Text("Volume maximal · \${(maxVolume * 100).toInt()} %", fontWeight = FontWeight.Medium)
+        Text("Volume maximal · ${(maxVolume * 100).toInt()} %", fontWeight = FontWeight.Medium)
         Slider(value = maxVolume, onValueChange = onVolumeChange, valueRange = 0.1f..1f,
             colors = SliderDefaults.colors(thumbColor = Color(0xFFE9B887), activeTrackColor = Color(0xFFE9B887)))
         Text("Le son et la luminosité augmentent progressivement pendant cette durée.", color = Color(0xFF929EAA), fontSize = 12.sp)
@@ -311,7 +311,7 @@ private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDura
             Text("Autoriser les alarmes précises")
         }
         if (message != null) Text(message, color = Color(0xFFE9B887), fontSize = 12.sp)
-        SettingLine("Version", "0.3.0 · Développement")
+        SettingLine("Version", "0.4.0 · Développement")
     }
 }
 
