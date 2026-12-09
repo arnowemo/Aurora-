@@ -1,8 +1,5 @@
 package com.aurora.app.alarm
 
-import android.content.Context
-import android.media.Ringtone
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -29,7 +26,6 @@ import java.util.Date
 import java.util.Locale
 
 class WakeActivity : ComponentActivity() {
-    private var ringtone: Ringtone? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -39,23 +35,15 @@ class WakeActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        startAlarmSound(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFE9B887), background = Color(0xFF090D14), surface = Color(0xFF151C27), onBackground = Color.White, onSurface = Color.White)) {
                 WakeScreen(
-                    onStop = { ringtone?.stop(); AlarmStore(this).enabled = false; AlarmScheduler(this).cancel(); finish() },
-                    onSnooze = { ringtone?.stop(); AlarmScheduler(this).scheduleInMinutes(9); finish() }
+                    onStop = { AlarmPlaybackService.stop(this); AlarmStore(this).enabled = false; AlarmScheduler(this).cancel(); finish() },
+                    onSnooze = { AlarmPlaybackService.stop(this); AlarmScheduler(this).scheduleInMinutes(9); finish() }
                 )
             }
         }
     }
-    private fun startAlarmSound(context: Context) {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-        ringtone = RingtoneManager.getRingtone(context, uri)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) ringtone?.isLooping = true
-        ringtone?.play()
-    }
-    override fun onDestroy() { ringtone?.stop(); super.onDestroy() }
 }
 
 @Composable
