@@ -161,6 +161,8 @@ class BledomController(context: Context) {
         return sentAtLeastOnce
     }
 
+    fun isConnected(): Boolean = connections.isNotEmpty()
+
     @SuppressLint("MissingPermission")
     fun disconnect() {
         stopScan()
