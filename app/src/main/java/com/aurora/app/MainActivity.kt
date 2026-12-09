@@ -303,7 +303,7 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
     val controller = remember { BledomController(context) }
     var devices by remember { mutableStateOf<List<BledomDevice>>(emptyList()) }
     var scanning by remember { mutableStateOf(false) }
-    var connected by remember { mutableStateOf(false) }
+    var connectedAddresses by remember { mutableStateOf<Set<String>>(emptySet()) }
     var status by remember { mutableStateOf("Aucun ruban connecté.") }
     var selectedAddress by remember { mutableStateOf<String?>(null) }
     var stripOn by remember { mutableStateOf(false) }
@@ -347,7 +347,7 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
         Text("Intensité maximale · " + (brightness * 100).toInt() + " %", fontWeight = FontWeight.Medium)
         Slider(value = brightness, onValueChange = {
             onBrightness(it)
-            if (connected) controller.setBrightness((it * 100).toInt())
+            if (connectedAddresses.isNotEmpty()) controller.setBrightness((it * 100).toInt())
         }, colors = SliderDefaults.colors(thumbColor = Color(0xFFE9B887), activeTrackColor = Color(0xFFE9B887)))
         HorizontalDivider(color = Color(0xFF293342))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -355,9 +355,9 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Ruban LED Bluetooth", fontWeight = FontWeight.SemiBold)
-                Text(if (connected) "BLEDOM · connecté" else "DuoCo Strip · BLEDOM détectable", color = Color(0xFF929EAA), fontSize = 11.sp)
+                Text(if (connectedAddresses.isNotEmpty()) "${connectedAddresses.size} ruban(s) connecté(s)" else "DuoCo Strip · BLEDOM détectable", color = Color(0xFF929EAA), fontSize = 11.sp)
             }
-            if (connected) {
+            if (connectedAddresses.isNotEmpty()) {
                 Switch(checked = stripOn, onCheckedChange = {
                     stripOn = it
                     controller.setPower(it)
@@ -383,7 +383,7 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
                             selectedAddress = device.address
                             status = "Connexion à ${device.name}…"
                             controller.connect(device.device) { success, message ->
-                                connected = success
+                                connectedAddresses = if (success) connectedAddresses + device.address else connectedAddresses - device.address
                                 status = message
                                 if (success) {
                                     stripOn = true
@@ -399,7 +399,7 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
                         Text(device.name, fontWeight = FontWeight.SemiBold)
                         Text(device.address, color = Color(0xFF929EAA), fontSize = 11.sp)
                     }
-                    Text(if (selectedAddress == device.address && connected) "Connecté" else "Connecter",
+                    Text(if (device.address in connectedAddresses) "Connecté" else "Connecter",
                         color = Color(0xFFE9B887), fontSize = 12.sp)
                 }
             }
