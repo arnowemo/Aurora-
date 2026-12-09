@@ -10,7 +10,6 @@ import java.util.Calendar
 class AlarmScheduler(private val context: Context) {
     fun schedule(hour: Int, minute: Int): Boolean {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        manager.cancel(snoozePendingIntent())
         val pending = alarmPendingIntent()
         val target = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour)
