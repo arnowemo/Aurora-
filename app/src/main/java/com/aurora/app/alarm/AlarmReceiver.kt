@@ -13,7 +13,9 @@ import androidx.core.app.NotificationManagerCompat
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val store = AlarmStore(context)
+        // Keep tomorrow's alarm scheduled independently from today's playback and snooze.
         if (store.enabled) AlarmScheduler(context).schedule(store.hour, store.minute)
+
         val playback = Intent(context, AlarmPlaybackService::class.java)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(playback)
@@ -31,8 +33,13 @@ class AlarmReceiver : BroadcastReceiver() {
         val wakeIntent = Intent(context, WakeActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val pending = PendingIntent.getActivity(
+        val openPending = PendingIntent.getActivity(
             context, 4108, wakeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopPending = PendingIntent.getService(
+            context, 4109,
+            Intent(context, AlarmPlaybackService::class.java).setAction(AlarmPlaybackService.ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -42,9 +49,10 @@ class AlarmReceiver : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(false)
-            .setContentIntent(pending)
-            .setFullScreenIntent(pending, true)
+            .setContentIntent(openPending)
+            .setFullScreenIntent(openPending, true)
             .setOngoing(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Arrêter le son", stopPending)
             .build()
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
