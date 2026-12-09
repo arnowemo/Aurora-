@@ -9,10 +9,17 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.aurora.app.MainActivity
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        val playback = Intent(context, AlarmPlaybackService::class.java)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(playback)
+            else context.startService(playback)
+        } catch (_: RuntimeException) {
+            // The full-screen alarm UI and notification remain available if Android blocks service startup.
+        }
+
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
@@ -30,9 +37,9 @@ class AlarmReceiver : BroadcastReceiver() {
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("AURORA · Bonjour")
             .setContentText("Votre matin commence en douceur.")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setAutoCancel(true)
+            .setAutoCancel(false)
             .setContentIntent(pending)
             .setFullScreenIntent(pending, true)
             .setOngoing(true)
@@ -40,9 +47,10 @@ class AlarmReceiver : BroadcastReceiver() {
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
-            // The user may decline Android 13+ notification permission.
+            // Android 13+: notification permission may have been declined.
         }
     }
+
     companion object {
         private const val CHANNEL_ID = "aurora_alarm"
         private const val NOTIFICATION_ID = 4107
