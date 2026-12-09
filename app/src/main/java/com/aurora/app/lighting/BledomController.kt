@@ -106,13 +106,15 @@ class BledomController(context: Context) {
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                gatt = device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
+                device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
             } else {
-                gatt = device.connectGatt(appContext, false, callback)
+                device.connectGatt(appContext, false, callback)
             }
         } catch (e: SecurityException) {
+            connecting.remove(device.address)
             onResult(false, "Autorisation Bluetooth manquante.")
         } catch (e: Exception) {
+            connecting.remove(device.address)
             onResult(false, e.message ?: "Connexion impossible.")
         }
     }
