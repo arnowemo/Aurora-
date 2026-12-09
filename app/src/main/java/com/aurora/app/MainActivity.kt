@@ -47,6 +47,7 @@ import com.aurora.app.alarm.AlarmStore
 import com.aurora.app.alarm.AlarmPlaybackService
 import com.aurora.app.lighting.BledomController
 import com.aurora.app.lighting.BledomDevice
+import com.aurora.app.scene.ScenePreviewPlayer
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -89,6 +90,16 @@ private fun AuroraApp() {
     val context = LocalContext.current
     val scheduler = remember { AlarmScheduler(context) }
     val store = remember { AlarmStore(context) }
+    val bledomController = remember { BledomController(context) }
+    val scenePreview = remember { ScenePreviewPlayer(context) }
+    var previewing by remember { mutableStateOf(false) }
+    var previewMessage by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            scenePreview.release()
+            bledomController.disconnect()
+        }
+    }
     var tab by remember { mutableIntStateOf(0) }
     var selectedScene by remember { mutableIntStateOf(store.sceneIndex.coerceIn(scenes.indices)) }
     var alarmTime by remember { mutableStateOf(String.format(Locale.FRANCE, "%02d:%02d", store.hour, store.minute)) }
@@ -162,11 +173,27 @@ private fun AuroraApp() {
                     alarmEnabled = false
                     exactAlarmMessage = "Réveil désactivé."
                 })
-                1 -> ScenesScreen(padding, selectedScene) {
-                    selectedScene = it
-                    store.sceneIndex = it
-                }
-                2 -> LightingScreen(padding, brightness, onBrightness = {
+                1 -> ScenesScreen(
+                    padding, selectedScene, previewing, previewMessage,
+                    onSelect = {
+                        selectedScene = it
+                        store.sceneIndex = it
+                        if (previewing) {
+                            scenePreview.start(it, bledomController, brightness) { previewMessage = it }
+                        }
+                    },
+                    onPreview = {
+                        if (previewing) {
+                            scenePreview.stop()
+                            previewing = false
+                            previewMessage = "Aperçu arrêté."
+                        } else {
+                            scenePreview.start(selectedScene, bledomController, brightness) { previewMessage = it }
+                            previewing = true
+                        }
+                    }
+                )
+                2 -> LightingScreen(padding, brightness, bledomController, onBrightness = {
                     brightness = it
                     store.brightness = it
                 })
@@ -272,13 +299,22 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun ScenesScreen(padding: PaddingValues, selected: Int, onSelect: (Int) -> Unit) {
+private fun ScenesScreen(
+    padding: PaddingValues, selected: Int, previewing: Boolean, previewMessage: String?,
+    onSelect: (Int) -> Unit, onPreview: () -> Unit
+) {
     LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Text("COLLECTION", color = Color(0xFFE9B887), fontSize = 11.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(7.dp))
             Text("Choisissez votre horizon", fontSize = 25.sp, fontWeight = FontWeight.Light)
             Text("Chaque scène associe une lumière, une atmosphère et un paysage sonore.", color = Color(0xFF929EAA), fontSize = 13.sp)
+            Button(onClick = onPreview, modifier = Modifier.fillMaxWidth()) {
+                Text(if (previewing) "Arrêter l'aperçu" else "Écouter et voir la scène")
+            }
+            if (previewMessage != null) {
+                Text(previewMessage, color = Color(0xFFE9B887), fontSize = 12.sp)
+            }
         }
         items(scenes.indices.toList()) { index ->
             val scene = scenes[index]
@@ -298,9 +334,8 @@ private fun ScenesScreen(padding: PaddingValues, selected: Int, onSelect: (Int) 
 }
 
 @Composable
-private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightness: (Float) -> Unit) {
+private fun LightingScreen(padding: PaddingValues, brightness: Float, controller: BledomController, onBrightness: (Float) -> Unit) {
     val context = LocalContext.current
-    val controller = remember { BledomController(context) }
     var devices by remember { mutableStateOf<List<BledomDevice>>(emptyList()) }
     var scanning by remember { mutableStateOf(false) }
     var connectedAddresses by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -318,8 +353,6 @@ private fun LightingScreen(padding: PaddingValues, brightness: Float, onBrightne
             controller.scan({ devices = it }, { scanning = false })
         } else status = "Autorise le Bluetooth à proximité pour rechercher ton ruban."
     }
-    DisposableEffect(controller) { onDispose { controller.disconnect() } }
-
     fun startScan() {
         val permissions = if (Build.VERSION.SDK_INT >= 31) {
             arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -452,7 +485,7 @@ private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDura
             Text("Autoriser les alarmes précises")
         }
         if (message != null) Text(message, color = Color(0xFFE9B887), fontSize = 12.sp)
-        SettingLine("Version", "0.7.0 · Jours personnalisés")
+        SettingLine("Version", "0.8.0 · Ambiances immersives")
     }
 }
 
