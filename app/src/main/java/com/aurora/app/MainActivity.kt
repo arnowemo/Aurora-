@@ -46,6 +46,18 @@ import java.util.Calendar
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        val store = AlarmStore(this)
+        if (store.enabled) {
+            val scheduler = AlarmScheduler(this)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                (getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true)) {
+                scheduler.schedule(store.hour, store.minute)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { AuroraApp() }
