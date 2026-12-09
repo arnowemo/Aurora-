@@ -24,9 +24,9 @@ class BledomController(context: Context) {
     private val scanner get() = adapter?.bluetoothLeScanner
     private val main = Handler(Looper.getMainLooper())
     private var scanCallback: ScanCallback? = null
-    private var gatt: BluetoothGatt? = null
-    private var writeCharacteristic: BluetoothGattCharacteristic? = null
-    private var pendingConnect: ((Boolean, String) -> Unit)? = null
+    private data class Connection(val gatt: BluetoothGatt, val characteristic: BluetoothGattCharacteristic)
+    private val connections = linkedMapOf<String, Connection>()
+    private val connecting = mutableSetOf<String>()
 
     @SuppressLint("MissingPermission")
     fun scan(onFound: (List<BledomDevice>) -> Unit, onFinished: () -> Unit) {
@@ -63,23 +63,27 @@ class BledomController(context: Context) {
 
     @SuppressLint("MissingPermission")
     fun connect(device: BluetoothDevice, onResult: (Boolean, String) -> Unit) {
-        disconnect()
-        pendingConnect = onResult
+        if (connections.containsKey(device.address) || connecting.contains(device.address)) {
+            onResult(connections.containsKey(device.address), if (connections.containsKey(device.address)) "Ruban déjà connecté." else "Connexion en cours…")
+            return
+        }
+        connecting.add(device.address)
         val callback = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
-                    main.post { pendingConnect?.invoke(false, "Connexion Bluetooth interrompue (code $status).") }
+                    connecting.remove(device.address)
+                    connections.remove(device.address)
+                    main.post { onResult(false, "Connexion Bluetooth interrompue (code $status).") }
                     g.close()
                     return
                 }
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    gatt = g
                     g.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    writeCharacteristic = null
-                    main.post { pendingConnect?.invoke(false, "Ruban déconnecté.") }
+                    connecting.remove(device.address)
+                    connections.remove(device.address)
+                    main.post { onResult(false, "Ruban déconnecté.") }
                     g.close()
-                    if (gatt === g) gatt = null
                 }
             }
 
@@ -92,9 +96,10 @@ class BledomController(context: Context) {
                     ch.uuid in candidates && (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0 ||
                         ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0)
                 }
-                writeCharacteristic = characteristic
+                connecting.remove(device.address)
+                if (characteristic != null) connections[device.address] = Connection(g, characteristic)
                 main.post {
-                    pendingConnect?.invoke(characteristic != null,
+                    onResult(characteristic != null,
                         if (characteristic != null) "Ruban connecté." else "Contrôleur détecté, mais caractéristique de commande inconnue.")
                 }
             }
@@ -129,31 +134,39 @@ class BledomController(context: Context) {
 
     @SuppressLint("MissingPermission")
     private fun send(frame: ByteArray): Boolean {
-        val g = gatt ?: return false
-        val characteristic = writeCharacteristic ?: return false
-        return try {
-            if (Build.VERSION.SDK_INT >= 33) {
-                val mode = if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0)
-                    BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                g.writeCharacteristic(characteristic, frame, mode) == BluetoothGatt.GATT_SUCCESS
-            } else {
-                @Suppress("DEPRECATION")
-                characteristic.writeType = if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0)
-                    BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-                @Suppress("DEPRECATION")
-                characteristic.value = frame
-                @Suppress("DEPRECATION")
-                g.writeCharacteristic(characteristic)
-            }
-        } catch (_: SecurityException) { false }
+        if (connections.isEmpty()) return false
+        var sentAtLeastOnce = false
+        connections.values.toList().forEach { connection ->
+            val g = connection.gatt
+            val characteristic = connection.characteristic
+            val sent = try {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    val mode = if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0)
+                        BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    g.writeCharacteristic(characteristic, frame, mode) == BluetoothGatt.GATT_SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    characteristic.writeType = if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0)
+                        BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    @Suppress("DEPRECATION")
+                    characteristic.value = frame
+                    @Suppress("DEPRECATION")
+                    g.writeCharacteristic(characteristic)
+                }
+            } catch (_: SecurityException) { false }
+            sentAtLeastOnce = sentAtLeastOnce || sent
+        }
+        return sentAtLeastOnce
     }
 
     @SuppressLint("MissingPermission")
     fun disconnect() {
         stopScan()
-        runCatching { gatt?.disconnect() }
-        runCatching { gatt?.close() }
-        gatt = null
-        writeCharacteristic = null
+        connections.values.forEach {
+            runCatching { it.gatt.disconnect() }
+            runCatching { it.gatt.close() }
+        }
+        connections.clear()
+        connecting.clear()
     }
 }
