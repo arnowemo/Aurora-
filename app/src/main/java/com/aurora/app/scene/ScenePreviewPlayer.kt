@@ -29,12 +29,14 @@ class ScenePreviewPlayer(context: Context) {
     private data class SceneSound(val primary: Int, val secondary: Int, val rgb: Triple<Int, Int, Int>)
 
     private val soundscapes = listOf(
-        SceneSound(R.raw.ocean, 0, Triple(25, 115, 185)),
-        SceneSound(R.raw.forest, R.raw.wind, Triple(35, 125, 65)),
-        SceneSound(R.raw.wind, 0, Triple(220, 155, 110)),
-        SceneSound(R.raw.river, R.raw.night, Triple(155, 115, 175)),
-        SceneSound(R.raw.night, R.raw.wind, Triple(25, 155, 145)),
-        SceneSound(R.raw.rain, R.raw.wind, Triple(75, 105, 155))
+        // Couleurs dominantes choisies pour chaque paysage : océan, forêt,
+        // cimes enneigées, jardin, aurores boréales et pluie.
+        SceneSound(R.raw.ocean, 0, Triple(20, 115, 220)),
+        SceneSound(R.raw.forest, R.raw.wind, Triple(35, 155, 65)),
+        SceneSound(R.raw.wind, 0, Triple(125, 190, 235)),
+        SceneSound(R.raw.river, R.raw.night, Triple(135, 165, 105)),
+        SceneSound(R.raw.night, R.raw.wind, Triple(0, 205, 165)),
+        SceneSound(R.raw.rain, R.raw.wind, Triple(75, 95, 175))
     )
 
     fun start(sceneIndex: Int, ledController: BledomController, brightness: Float, onStatus: (String) -> Unit) {
