@@ -9,6 +9,6 @@ class BootReceiver : BroadcastReceiver() {
         if (intent?.action != Intent.ACTION_BOOT_COMPLETED &&
             intent?.action != "android.intent.action.MY_PACKAGE_REPLACED") return
         val store = AlarmStore(context)
-        if (store.enabled) AlarmScheduler(context).schedule(store.hour, store.minute)
+        if (store.enabled) AlarmScheduler(context).schedule(store.hour, store.minute, store.repeatDaysMask)
     }
 }
