@@ -485,7 +485,7 @@ private fun SettingsScreen(padding: PaddingValues, message: String?, sunriseDura
             Text("Autoriser les alarmes précises")
         }
         if (message != null) Text(message, color = Color(0xFFE9B887), fontSize = 12.sp)
-        SettingLine("Version", "0.8.0 · Ambiances immersives")
+        SettingLine("Version", "0.8.2 · Couleurs par scène")
     }
 }
 
