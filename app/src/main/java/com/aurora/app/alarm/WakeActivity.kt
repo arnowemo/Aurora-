@@ -38,7 +38,7 @@ class WakeActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFE9B887), background = Color(0xFF090D14), surface = Color(0xFF151C27), onBackground = Color.White, onSurface = Color.White)) {
                 WakeScreen(
-                    onStop = { AlarmPlaybackService.stop(this); AlarmStore(this).enabled = false; AlarmScheduler(this).cancel(); finish() },
+                    onStop = { AlarmPlaybackService.stop(this); finish() },
                     onSnooze = { AlarmPlaybackService.stop(this); AlarmScheduler(this).scheduleInMinutes(9); finish() }
                 )
             }
