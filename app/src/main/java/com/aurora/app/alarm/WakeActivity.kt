@@ -52,7 +52,7 @@ private fun WakeScreen(onStop: () -> Unit, onSnooze: () -> Unit) {
     val store = remember { AlarmStore(context) }
     val glow = remember { Animatable(0.015f) }
     var now by remember { mutableStateOf(SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date())) }
-    LaunchedEffect(Unit) { glow.animateTo(store.brightness.coerceIn(0.08f, 1f), tween(30 * 60 * 1000)) }
+    LaunchedEffect(Unit) { glow.animateTo(store.brightness.coerceIn(0.08f, 1f), tween(store.sunriseDurationMinutes * 60 * 1000)) }
     LaunchedEffect(Unit) { while (true) { now = SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date()); delay(15_000) } }
     SideEffect {
         val window = (context as? ComponentActivity)?.window
