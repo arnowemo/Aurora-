@@ -111,7 +111,6 @@ class AlarmPlaybackService : Service() {
         private const val CHANNEL_ID = "aurora_alarm_playback"
         private const val NOTIFICATION_ID = 4106
         private const val ALARM_NOTIFICATION_ID = 4107
-        private const val RAMP_DURATION_MS_FALLBACK = 30 * 60 * 1000L
         const val ACTION_STOP = "com.aurora.app.alarm.STOP_PLAYBACK"
 
         fun stop(context: Context) {
