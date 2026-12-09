@@ -20,6 +20,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Download CC0 nature ambience
+        run: |
+          mkdir -p app/src/main/res/raw
+          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/forest.mp3 -o app/src/main/res/raw/forest.mp3
+          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/rain.mp3 -o app/src/main/res/raw/rain.mp3
+          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/wind.mp3 -o app/src/main/res/raw/wind.mp3
+          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/ocean.mp3 -o app/src/main/res/raw/ocean.mp3
+          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/river.mp3 -o app/src/main/res/raw/river.mp3
+          curl -fL --retry 3 https://spritepilot.com/free-assets/sound-effects/ambient/night.mp3 -o app/src/main/res/raw/night.mp3
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
