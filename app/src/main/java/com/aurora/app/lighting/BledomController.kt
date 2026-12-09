@@ -113,7 +113,7 @@ class BledomController(context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun setPower(on: Boolean) = send(byteArrayOf(0x7E, 0x04, 0x04, if (on) 0xF0.toByte() else 0x00, 0x00, if (on) 0x01 else 0x00, 0xFF.toByte(), 0x00, 0xEF.toByte()))
+    fun setPower(on: Boolean) = send(byteArrayOf(0x7E, 0x04, 0x04, if (on) 0xF0.toByte() else 0x00.toByte(), 0x00, if (on) 0x01.toByte() else 0x00.toByte(), 0xFF.toByte(), 0x00, 0xEF.toByte()))
 
     @SuppressLint("MissingPermission")
     fun setColor(red: Int, green: Int, blue: Int) = send(byteArrayOf(
