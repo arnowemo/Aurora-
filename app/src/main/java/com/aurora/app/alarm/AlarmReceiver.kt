@@ -14,7 +14,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val store = AlarmStore(context)
         // Keep tomorrow's alarm scheduled independently from today's playback and snooze.
-        if (store.enabled) AlarmScheduler(context).schedule(store.hour, store.minute)
+        if (store.enabled) AlarmScheduler(context).schedule(store.hour, store.minute, store.repeatDaysMask)
 
         val playback = Intent(context, AlarmPlaybackService::class.java)
         try {
